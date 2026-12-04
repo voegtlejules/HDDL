@@ -20,7 +20,11 @@ Deep Learning research project investigating the question: **"How much data does
 
 ## 2. Literature Positioning
 
+Following the unifying taxonomy proposed by **Moser et al. (Jan. 2026)** (building upon the **DeepCore** benchmark, Guo et al., 2022), coreset selection strategies divide into *training-free* (random, geometric), *training-oriented* (uncertainty/difficulty scoring, decision boundary, submodular, gradient matching, bilevel), and *label-free* paradigms:
 
+1. **Failure of Difficulty Scoring at High Pruning Rates:** Moser et al. (2026) and Zheng et al. (ICLR 2023) highlight that scoring methods (*GraNd*, *EL2N*, *DeepFool*) degrade severely when retaining $\le 20\%$ of the data, as they over-select outliers and collapse distributional coverage (reducing the Effective Sample Size).
+2. **Geometric Coverage & Prototypicality:** Geometry-based methods (*k-Center Greedy*, Sener & Savarese, 2018) bound generalization error via the covering radius $\delta$, while latent clustering (*K-means*, Sorscher et al., 2022) navigates the trade-off between central prototypes (easy examples) and boundary points (hard examples).
+3. **Research Gap Investigated:** Moser et al. note that training-free and label-free geometric selectors depend heavily on embedding quality (typically relying on supervised or foundation backbones). We isolate this dependency by comparing **Convolutional projections, Auto-Encoders (AE), and Variational Auto-Encoders (VAE)** as unsupervised latent spaces prior to *k-Center Greedy* and *K-means* selection.
 
 ---
 
