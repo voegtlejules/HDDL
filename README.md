@@ -14,7 +14,7 @@ Deep Learning research project investigating the question: **"How much data does
 * **Target Architecture:** ResNet-18 adapted for $32 \times 32$ images, trained without external pre-training to isolate the pure effect of data volume and selection.
 
 ### Falsifiable Hypothesis
-> *At a fixed retention ratio (specifically $20\%$, i.e., $10,000$ images), geometric selection in a VAE latent space significantly outperforms random sampling and achieves the similar-performance threshold ($\Delta \text{Acc} \le 2\%$). In high-pruning regimes ($\le 20\%$), preserving global space coverage (uniform sampling per cluster or k-Center) and central prototypes prevents the performance collapse caused by outlier selection.*
+> *At a fixed retention ratio (specifically 20\%, i.e., 10,000 images), geometric selection in a VAE latent space significantly outperforms random sampling and achieves the similar-performance. In high-pruning regimes (20%), preserving global space coverage (uniform sampling per cluster or k-Center) and central prototypes prevents the performance collapse caused by outlier selection.*
 
 ---
 
