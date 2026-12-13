@@ -10,11 +10,12 @@ Deep Learning research project investigating the question: **"How much data does
 > *To what extent can geometric subsampling in an unsupervised latent space preserve the performance of a classifier trained on the full dataset, and how do the encoder architecture and selection strategy affect the minimum required data threshold?*
 
 ### Operational Definitions
-* **Reference Dataset (Vision):** CIFAR-10 ($50,000$ training images of size $32 \times 32$ across $10$ balanced classes; $10,000$ test images).
+* **Reference Dataset (Vision):** CIFAR-10 ($50,000$ training images of size $32 \times 32$ across $10$ balanced classes; $10,000$ test images). The official training set is split once into a **pool** of $45,000$ images (where encoders are trained and subsets are selected) and a stratified **validation** set of $5,000$ images ($500$ per class, hyper-parameter tuning only). The **test** set is used only for the final evaluation (see [Data](#data)).
+* **Retention ratio:** fraction of the pool kept, e.g. $20\% = 9,000$ images; $100\%$ means the full pool.
 * **Target Architecture:** ResNet-18 adapted for $32 \times 32$ images, trained without external pre-training to isolate the pure effect of data volume and selection.
 
 ### Falsifiable Hypothesis
-> *At a fixed retention ratio (specifically 20\%, i.e., 10,000 images), geometric selection in a VAE latent space significantly outperforms random sampling and achieves the similar-performance. In high-pruning regimes (20%), preserving global space coverage (uniform sampling per cluster or k-Center) and central prototypes prevents the performance collapse caused by outlier selection.*
+> *At a fixed retention ratio (specifically 20\%, i.e., 9,000 images out of the 45,000-image pool), geometric selection in a VAE latent space significantly outperforms random sampling and achieves the similar-performance. In high-pruning regimes (20%), preserving global space coverage (uniform sampling per cluster or k-Center) and central prototypes prevents the performance collapse caused by outlier selection.*
 
 ---
 
@@ -33,16 +34,81 @@ Following the unifying taxonomy proposed by **Moser et al. (Jan. 2026)** (buildi
 The protocol consists of 4 reproducible stages:
 
 1. **Reference Models (Upper & Lower Baselines):**
-   * Training a ResNet-18 on $100\%$ of CIFAR-10.
-   * Training the same architecture on uniformly random subsets ($5\%, 10\%, 20\%, 50\%$).
-2. **Latent Space Construction (Fixed latent dimension $d$):**
+   * Training a ResNet-18 on $100\%$ of the pool ($45,000$ images).
+   * Training the same architecture on uniformly random subsets of the pool ($5\%, 10\%, 20\%, 50\%$, i.e. $2,250$ / $4,500$ / $9,000$ / $22,500$ images).
+   * Classifier hyper-parameters are tuned once on the validation set, then frozen for every subset.
+2. **Latent Space Construction (Fixed latent dimension $d$, encoders trained and applied on the pool only):**
    * **Convolutional Projection:** Feature extraction via untrained convolutional layers (zero-cost geometric baseline).
    * **Auto-Encoder (AE):** Non-linear compression optimized solely via pixel reconstruction loss ($\text{MSE}$).
    * **Variational Auto-Encoder (VAE):** Latent space regularized via KL divergence (isotropic Gaussian prior favoring Euclidean $L_2$ distances).
 3. **Subset Selection Algorithms:**
    * **k-Center Greedy:** Greedy minimization of the covering radius $\delta$ in latent space.
-   * **Global K-means (without difficulty):** Clustering on all $50,000$ latent vectors followed by random intra-cluster sampling, comparing **proportional** (to cluster size) vs. **uniform** (equal samples per cluster) allocation.
+   * **Global K-means (without difficulty):** Clustering on all $45,000$ latent vectors of the pool followed by random intra-cluster sampling, comparing **proportional** (to cluster size) vs. **uniform** (equal samples per cluster) allocation.
    * **Global K-means (with difficulty):** Deterministic selection based on distance to cluster centroids (**center** / easy prototypes vs. **border** / atypical examples).
 4. **Evaluation & Analysis:**
-   * Training ResNet-18 on each generated subset, logging full test-set accuracy ($10,000$ images) and wall-clock training time across multiple random seeds.
+   * Training ResNet-18 on each generated subset, logging accuracy on the untouched official test set ($10,000$ images) and wall-clock training time across multiple random seeds.
    * Latent geometry diagnostics (cluster purity with respect to ground-truth labels, *a posteriori* class balance).
+
+## Setup
+
+Requirements: [uv](https://docs.astral.sh/uv/) (Python is installed automatically if needed).
+
+```bash
+git clone <repo-url> && cd <repo-name>
+uv sync                      # creates .venv/ with the exact versions pinned in uv.lock
+```
+
+`uv sync` also installs the project code (`src/hddl/`) as the `hddl` package in editable mode: `import hddl` works from any folder (scripts, notebooks in subfolders), and edits to the code are picked up without reinstalling. In VS Code / Jupyter, select the `.venv` kernel.
+
+All commands are run through `uv run ...`, so there is no need to activate the virtual environment manually.
+
+> On Linux, `torch` and `torchvision` are installed from the PyTorch CPU index (see `[tool.uv.sources]` in `pyproject.toml`) to avoid downloading the CUDA libraries. On macOS, the standard wheels are used and support Apple Silicon (MPS).
+
+## Data
+
+```bash
+uv run python -m hddl.data
+```
+
+This downloads CIFAR-10 (~170 MB, MD5-checked by torchvision) into `data/` and loads the fixed splits from `splits/`. If `splits/` does not exist yet, the script creates it; it must then be committed once (`git add splits/`) so that everyone uses the same splits. Never use `--force` after that.
+
+| Split | Size | Used for |
+|---|---|---|
+| `pool` | 45,000 (4,500 per class) | training the encoders (Conv / AE / VAE), computing embeddings, selecting the pruned subsets, training the classifier on them |
+| `val` | 5,000 (500 per class) | tuning the classifier's hyper-parameters (never used for encoders or selection) |
+| `test` | 10,000 (official test set) | final evaluation only |
+
+`pool` and `val` are disjoint subsets of the official 50,000-image training set (stratified, seed 0).
+
+- `data/` is git-ignored. `splits/` (index files and `cifar10_split_info.json`) is committed, so every team member uses exactly the same splits.
+- Check that the `pool_idx_sha1` printed by the script matches the one in `splits/cifar10_split_info.json`.
+- All pruning selections are stored as indices into the official 50,000-image CIFAR-10 training set, whose order is fixed.
+- To store the images somewhere else (e.g. shared storage on a server):
+
+  ```bash
+  CIFAR10_DIR=/path/to/cifar10 uv run python -m hddl.data
+  ```
+
+### Loading the data in code
+
+```python
+from torch.utils.data import Subset
+from hddl.data import get_cifar10, load_split
+
+pool_idx = load_split("pool")                            # indices into the 50k training set
+train_ae = Subset(get_cifar10(True, "ae"), pool_idx)     # raw pixels in [0, 1] for the AE / VAE
+train_cls = get_cifar10(True, "cls_train")               # augmentation + normalisation
+subset = Subset(train_cls, selected_idx)                 # selected_idx = output of a pruning method
+test = get_cifar10(False, "cls_eval")
+
+# Or everything at once: (train_ae, train_cls, val_cls, test), restricted to the pool / val splits
+from hddl.data import get_cifar10_datasets
+train_ae, train_cls, val_cls, test = get_cifar10_datasets()
+```
+
+## Managing dependencies
+
+```bash
+uv add <package>             # then commit pyproject.toml and uv.lock
+uv sync                      # after a git pull that changed uv.lock
+```

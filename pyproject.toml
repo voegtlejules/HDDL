@@ -11,6 +11,12 @@ dependencies = [
     "tqdm>=4.70.1",
 ]
 
+# Makes src/hddl/ an installable package: `uv sync` installs it in editable mode,
+# so `import hddl` works from any folder (scripts, notebooks).
+[build-system]
+requires = ["uv_build>=0.10.6,<0.11"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
