@@ -1,0 +1,14 @@
+# AE / VAE training on the 45k pool (no labels, no val split, no augmentation).
+model: ae              # ae | vae
+arch: conv             # conv | mlp
+latent_dim: 128        # same d for every encoder (random_conv included) for a fair comparison
+beta: 1.0              # VAE only: weight of the KL term
+seed: 0
+
+epochs: 50
+batch_size: 256
+lr: 1.0e-3             # Adam
+weight_decay: 0.0
+
+threads: null          # CPU only: torch threads (null = PyTorch default)
+output_dir: outputs

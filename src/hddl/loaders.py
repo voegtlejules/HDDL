@@ -14,6 +14,19 @@ import torch
 from hddl.data import CIFAR_MEAN, CIFAR_STD, get_cifar10, load_split
 
 
+def load_pool_images(limit: int | None = None):
+    """Pool images as raw pixels in [0, 1] (as TRANSFORMS["ae"]), for the encoders.
+
+    Returns (x float32 tensor N x 3 x 32 x 32, idx int64 array of absolute train indices).
+    No augmentation, no normalisation. `limit` keeps the first N pool images (smoke tests).
+    """
+    idx = load_split("pool")
+    if limit is not None:
+        idx = idx[:limit]
+    x = torch.from_numpy(get_cifar10(True).data[idx]).permute(0, 3, 1, 2).float().div_(255)
+    return x.contiguous(), idx
+
+
 def random_subset(fraction: float, seed: int) -> np.ndarray:
     """Uniform random subset of the pool (lower baseline). fraction=1.0 -> the whole pool."""
     pool = load_split("pool")
