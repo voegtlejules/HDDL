@@ -1,0 +1,18 @@
+# ResNet-18 on CIFAR-10. Train on (a subset of) the 45k pool, monitor on the 5k val split,
+# test set evaluated once at the end. Splits: splits/ (src/hddl/data.py).
+fraction: 1.0          # share of the 45k pool (random subset if < 1)
+subset: null           # path to a .npy of training indices (overrides fraction)
+seed: 0
+
+epochs: 200
+batch_size: 256
+lr: 0.1
+momentum: 0.9
+weight_decay: 5.0e-4
+nesterov: true
+label_smoothing: 0.0
+amp: true              # mixed precision on CUDA
+
+threads: null          # CPU only: torch threads (null = PyTorch default)
+eval_every: 5          # validation every N epochs (and at the last one)
+output_dir: outputs
