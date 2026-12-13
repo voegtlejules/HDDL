@@ -22,7 +22,7 @@ Deep Learning research project investigating the question: **"How much data does
 
 Following the unifying taxonomy proposed by **Moser et al. (Jan. 2026)** (building upon the **DeepCore** benchmark, Guo et al., 2022), coreset selection strategies divide into *training-free* (random, geometric), *training-oriented* (uncertainty/difficulty scoring, decision boundary, submodular, gradient matching, bilevel), and *label-free* paradigms:
 
-1. **Failure of Difficulty Scoring at High Pruning Rates:** Moser et al. (2026) and Zheng et al. (ICLR 2023) highlight that scoring methods (*GraNd*, *EL2N*, *DeepFool*) degrade severely when retaining $\le 20\%$ of the data, as they over-select outliers and collapse distributional coverage (reducing the Effective Sample Size).
+1. **Failure of Difficulty Scoring at High Pruning Rates:** Moser et al. (2026) and Zheng et al. (ICLR 2023) highlight that scoring methods (*GraNd*, *EL2N*, *DeepFool*) degrade severely when retaining $\le 20%$ of the data, as they over-select outliers and collapse distributional coverage (reducing the Effective Sample Size).
 2. **Geometric Coverage & Prototypicality:** Geometry-based methods (*k-Center Greedy*, Sener & Savarese, 2018) bound generalization error via the covering radius $\delta$, while latent clustering (*K-means*, Sorscher et al., 2022) navigates the trade-off between central prototypes (easy examples) and boundary points (hard examples).
 3. **Research Gap Investigated:** Moser et al. note that training-free and label-free geometric selectors depend heavily on embedding quality (typically relying on supervised or foundation backbones). We isolate this dependency by comparing **Convolutional projections, Auto-Encoders (AE), and Variational Auto-Encoders (VAE)** as unsupervised latent spaces prior to *k-Center Greedy* and *K-means* selection.
 
@@ -34,7 +34,7 @@ The protocol consists of 4 reproducible stages:
 
 1. **Reference Models (Upper & Lower Baselines):**
    * Training a ResNet-18 on 100% of CIFAR-10.
-   * Training the same architecture on uniformly random subsets ($5\%, 10\%, 20\%, 50\%$).
+   * Training the same architecture on uniformly random subsets (5%, 10%, 20%, 50%).
 2. **Latent Space Construction (Fixed latent dimension $d$):**
    * **Convolutional Projection:** Feature extraction via untrained convolutional layers (zero-cost geometric baseline).
    * **Auto-Encoder (AE):** Non-linear compression optimized solely via pixel reconstruction loss ($\text{MSE}$).
