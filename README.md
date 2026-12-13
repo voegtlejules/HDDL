@@ -33,7 +33,7 @@ Following the unifying taxonomy proposed by **Moser et al. (Jan. 2026)** (buildi
 The protocol consists of 4 reproducible stages:
 
 1. **Reference Models (Upper & Lower Baselines):**
-   * Training a ResNet-18 on $100\%$ of CIFAR-10.
+   * Training a ResNet-18 on 100% of CIFAR-10.
    * Training the same architecture on uniformly random subsets ($5\%, 10\%, 20\%, 50\%$).
 2. **Latent Space Construction (Fixed latent dimension $d$):**
    * **Convolutional Projection:** Feature extraction via untrained convolutional layers (zero-cost geometric baseline).
