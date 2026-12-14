@@ -8,6 +8,10 @@ Examples:
     python scripts/train_classifier.py --fraction 0.2 --seed 1      # random 20% of the pool
     python scripts/train_classifier.py --subset outputs/subsets/vae_kcenter_0.2.npy
     python scripts/train_classifier.py --epochs 1 --fraction 0.02   # smoke test
+    python scripts/train_classifier.py --resume                     # continue a killed run from its checkpoint.pt
+
+A checkpoint (model, optimizer, scheduler, RNG states, history) is written to <run dir>/checkpoint.pt
+every --ckpt-every epochs and removed once the run is done.
 """
 import argparse
 import sys
@@ -36,7 +40,18 @@ def parse_args():
                      ("threads", int), ("eval_every", int), ("output_dir", str)]:
         p.add_argument(f"--{key.replace('_', '-')}", dest=key, type=typ, default=None)
     p.add_argument("--no-amp", dest="amp", action="store_false", default=None)
+    p.add_argument("--ckpt-every", type=int, default=1,
+                   help="save checkpoint.pt every N epochs (0 = never)")
+    p.add_argument("--resume", action="store_true",
+                   help="continue from <run dir>/checkpoint.pt if it exists (else start from scratch)")
     return p.parse_args()
+
+
+def save_checkpoint(path, **state):
+    """Atomic write: a kill during torch.save never leaves a truncated checkpoint."""
+    tmp = path.with_suffix(".pt.tmp")
+    torch.save(state, tmp)
+    tmp.replace(path)
 
 
 @torch.no_grad()
@@ -66,7 +81,8 @@ def evaluate(model, loader, amp):
 def main():
     args = parse_args()
     cfg = load_config(args.config)
-    cfg.update({k: v for k, v in vars(args).items() if v is not None and k not in ("config", "run_name")})
+    cfg.update({k: v for k, v in vars(args).items()
+                if v is not None and k not in ("config", "run_name", "ckpt_every", "resume")})
 
     set_seed(cfg["seed"])
     if cfg.get("threads"):
@@ -101,8 +117,27 @@ def main():
     criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"])
 
     history = []
-    t0 = time.time()
-    for epoch in range(1, cfg["epochs"] + 1):
+    start_epoch, elapsed_before = 1, 0.0
+    ckpt_path = out_dir / "checkpoint.pt"
+    if args.resume and ckpt_path.exists():
+        ck = torch.load(ckpt_path, map_location=device, weights_only=False)
+        diff = {k for k in ck["config"].keys() | cfg.keys()
+                if k != "threads" and ck["config"].get(k) != cfg.get(k)}
+        if diff:
+            raise SystemExit(f"checkpoint config differs on {sorted(diff)}: "
+                             f"{ {k: ck['config'].get(k) for k in diff} } vs { {k: cfg.get(k) for k in diff} }")
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        scaler.load_state_dict(ck["scaler"])
+        train_loader.gen.set_state(ck["loader_gen"])
+        torch.set_rng_state(ck["torch_rng"])
+        history, elapsed_before = ck["history"], ck["train_time"]
+        start_epoch = ck["epoch"] + 1
+        print(f"[{run_name}] resumed from {ckpt_path} at epoch {start_epoch}", flush=True)
+
+    t0 = time.time() - elapsed_before
+    for epoch in range(start_epoch, cfg["epochs"] + 1):
         model.train()
         te = time.time()
         loss_sum = correct = seen = 0
@@ -131,6 +166,11 @@ def main():
             msg += f" | val acc {rec['val_acc']:.4f}"
         print(msg + f" | {rec['epoch_time']:.1f}s", flush=True)
         save_json(history, out_dir / "history.json")
+        if args.ckpt_every and epoch % args.ckpt_every == 0 and epoch < cfg["epochs"]:
+            save_checkpoint(ckpt_path, epoch=epoch, config=cfg, history=history,
+                            train_time=time.time() - t0, model=model.state_dict(),
+                            opt=opt.state_dict(), sched=sched.state_dict(), scaler=scaler.state_dict(),
+                            loader_gen=train_loader.gen.get_state(), torch_rng=torch.get_rng_state())
 
     train_time = time.time() - t0
     final_val = evaluate(model, val_loader, amp)
@@ -143,6 +183,7 @@ def main():
         "train_time_s": train_time, "device": str(device),
         "gpu": torch.cuda.get_device_name() if device.type == "cuda" else None,
     }, out_dir / "results.json")
+    ckpt_path.unlink(missing_ok=True)  # model.pt + results.json are the final outputs
     print(f"[{run_name}] done: val acc {final_val['acc']:.4f} | test acc {final['acc']:.4f} "
           f"in {train_time / 60:.1f} min -> {out_dir}", flush=True)
 
