@@ -108,6 +108,38 @@ from hddl.data import get_cifar10_datasets
 train_ae, train_cls, val_cls, test = get_cifar10_datasets()
 ```
 
+## Trained models (GitHub releases)
+
+Trained models are not committed: they are published as zip files in the [GitHub releases](https://github.com/voegtlejules/HDDL/releases) of the repository.
+
+| Release | Contents (extracted into) |
+|---|---|
+| `encoders-v1` | `outputs/encoders/`: `ae_conv`, `ae_mlp`, `vae_conv`, `vae_mlp` (d = 128, seed 0), each with `model.pt`, `history.json`, `results.json` and a reconstruction image |
+| `resnet18-baseline-v1` | `outputs/runs/resnet18_random_1_s0/`: ResNet-18 trained on 100% of the pool (upper baseline) |
+
+The archives already contain the `outputs/...` paths: extract them **from the repository root**.
+
+```bash
+# Linux / macOS / server
+for t in encoders-v1 resnet18-baseline-v1; do
+    curl -L -o "$t.zip" "https://github.com/voegtlejules/HDDL/releases/download/$t/$t.zip"
+    unzip -o "$t.zip" && rm "$t.zip"
+done
+```
+
+```powershell
+# Windows (PowerShell)
+foreach ($t in "encoders-v1", "resnet18-baseline-v1") {
+    Invoke-WebRequest "https://github.com/voegtlejules/HDDL/releases/download/$t/$t.zip" -OutFile "$t.zip"
+    Expand-Archive "$t.zip" -DestinationPath . -Force
+    Remove-Item "$t.zip"
+}
+```
+
+- `outputs/` is git-ignored. `-o` / `-Force` **overwrite** files with the same name: back up any model you retrained locally first.
+- When a new release is published, add its tag to the loop above and to the table.
+- To publish one, zip the folders **from the repository root** so that the archive keeps the `outputs/...` paths.
+
 ## Managing dependencies
 
 ```bash

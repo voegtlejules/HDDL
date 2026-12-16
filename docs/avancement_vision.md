@@ -227,7 +227,24 @@ Chaque méthode doit produire un fichier `.npy` d'indices pris dans le pool. Les
 | GMM (mélange de gaussiennes) | regrouper avec des ellipses ; donne une densité p(z) et des probabilités d'appartenance | même nombre d'images par groupe, puis dans chaque groupe : au hasard, densité forte (`low_density` + `lowest`), densité faible (`low_density` + `highest`) ; *optionnel :* tirage proportionnel à 1/p(z)^α |
 | Ambiguïté (GMM et K-means) | écart entre les deux groupes les plus probables, ou rapport des distances aux deux centres les plus proches | les plus ambiguës (`posterior_margin`, `posterior_entropy` ou `distance_ratio` + `highest`) ; *optionnel :* tirage par strates d'ambiguïté |
 
-Pour le GMM : faire d'abord une ACP vers environ 32 dimensions, puis un GMM à covariance **`tied`** : une seule matrice de covariance complète, partagée par tous les groupes. Les corrélations sont gardées, mais tous les groupes ont la même forme et la même orientation. Cela fait d(d+1)/2 paramètres de covariance au total au lieu de d(d+1)/2 par groupe, donc une estimation stable même avec beaucoup de groupes. C'est le défaut de `fit_gmm` dans `src/hddl/clustering.py`. Le nombre de groupes, et la comparaison avec `full` / `diag`, se choisissent avec le BIC, enregistré dans `fit.info["bic"]`. `scikit-learn` est maintenant dans les dépendances.
+**K = 10 groupes** (le nombre de classes) pour K-means comme pour le GMM.
+
+Pour le GMM : faire d'abord une ACP vers 32 dimensions, puis un GMM à covariance **`full`** : une matrice de covariance complète **par groupe**, donc chaque groupe a sa propre forme et sa propre orientation. C'est le défaut de `fit_gmm` dans `src/hddl/clustering.py`. `scikit-learn` est maintenant dans les dépendances.
+
+Ce choix a été fait sur les vrais embeddings (K = 10, seed 0, l'ACP explique 92 % de la variance pour `vae_conv`), en comparant avec `tied` (une seule covariance partagée par tous les groupes) :
+
+| | `vae_conv` tied | `vae_conv` **full** | `ae_conv` tied | `ae_conv` **full** |
+|---|---|---|---|---|
+| BIC (plus bas = mieux) | 4 654 726 | **4 436 028** | 5 088 572 | **4 786 077** |
+| Taille des groupes (min → max) | 666 → 24 303 | 2 419 → 6 854 | 732 → 18 128 | 2 599 → 8 876 |
+| Pureté | 0,200 | **0,262** | 0,213 | **0,248** |
+
+`tied` mettait environ la moitié du pool dans un seul groupe, ce qui fausse l'allocation uniforme. `full` est meilleur au BIC, qui pénalise pourtant ses paramètres supplémentaires. Son seul coût est le temps de calcul : environ 30 s par fit au lieu de 10 s. Le BIC ne sert qu'à comparer des fits **d'un même embedding**, car chaque encodeur donne un espace différent. Ce choix reste à confirmer sur une autre seed.
+
+Premières observations sur ces deux encodeurs :
+- les groupes correspondent mal aux classes (pureté de 0,15 à 0,26, contre environ 0,10 pour un regroupement au hasard). Les encodeurs entraînés à reconstruire les pixels regroupent plutôt par couleur et par fond que par objet ;
+- la sélection par distance au centre (K-means `centroid_distance`) déséquilibre fortement les classes : il faut toujours regarder `class_counts` ;
+- `distance_ratio` est tassé vers 1 (médiane 0,93) et départage mal les images. Les scores d'ambiguïté du GMM (`posterior_margin`) sont plus exploitables.
 
 ### Lancer les expériences
 

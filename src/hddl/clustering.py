@@ -74,12 +74,14 @@ def fit_kmeans(x: np.ndarray, k: int, seed: int, n_init: int = 3) -> ClusterFit:
 
 
 def fit_gmm(x: np.ndarray, k: int, seed: int, pca_dim: int | None = 32,
-            covariance_type: str = "tied", n_init: int = 3) -> ClusterFit:
+            covariance_type: str = "full", n_init: int = 3) -> ClusterFit:
     """GMM, after a PCA to `pca_dim` dimensions.
 
-    Default "tied": one full covariance shared by all components (same shape and orientation,
-    correlations kept), d(d+1)/2 parameters in total instead of per component.
-    Other choices: "full" (one per component), "diag", "spherical". Compare them with info["bic"].
+    Default "full": one full covariance per component (each cluster has its own shape and
+    orientation). Chosen over "tied" on the real embeddings (K=10, seed 0): much lower BIC on
+    vae_conv and ae_conv, balanced cluster sizes, better purity; "tied" put ~50 % of the pool
+    in a single component. Other choices: "tied", "diag", "spherical"; compare with info["bic"]
+    (only between fits of the same embedding).
     """
     from sklearn.decomposition import PCA
     from sklearn.mixture import GaussianMixture
@@ -138,7 +140,7 @@ FITS = {"kmeans": fit_kmeans, "gmm": fit_gmm}
 #        from hddl.clustering import ClusterFit, SCORES
 #        from hddl.selection_for_clustering_methods import cluster_sampling, to_absolute
 #        idx = np.load("outputs/embeddings/<emb>.idx.npy")        # ligne i -> indice absolu
-#        fit = ClusterFit.load("outputs/clusterings/<emb>__kmeans100_s0")
+#        fit = ClusterFit.load("outputs/clusterings/<emb>__kmeans10_s0")
 #        s = SCORES["centroid_distance"](fit)
 #        pos, info = cluster_sampling(fit, 9000, seed=0, score=s, take="lowest")   # "center"
 #        sel = to_absolute(pos, idx, 9000)                                         # -> .npy
