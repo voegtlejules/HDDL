@@ -46,6 +46,7 @@ The protocol consists of 4 reproducible stages:
    * **Global K-means (without difficulty):** Clustering on all $45,000$ latent vectors of the pool followed by random intra-cluster sampling, comparing **proportional** (to cluster size) vs. **uniform** (equal samples per cluster) allocation.
    * **Global K-means (with difficulty):** Deterministic selection based on distance to cluster centroids (**center** / easy prototypes vs. **border** / atypical examples).
    * **GMM density based selection:** fitting GMM of 10 gaussians model and selecting subset based on the clustering obtained, notion of difficulty iff an image attribution is close to a uniform distribution across clusters (Or none).
+   * ***Optional* within-cluster variants (if time permits):** **weighted sampling** with probability $\propto 1/p(z)^\alpha$ (interpolates between random sampling, $\alpha = 0$, and lowest-density selection, large $\alpha$), and **stratified sampling** over difficulty / ambiguity quantiles (equal number of images per stratum, covering the whole difficulty range rather than one extreme).
 4. **Evaluation & Analysis:**
    * Training ResNet-18 on each generated subset, logging accuracy on the untouched official test set ($10,000$ images) and wall-clock training time across multiple random seeds.
    * Latent geometry diagnostics (cluster purity with respect to ground-truth labels, *a posteriori* class balance).

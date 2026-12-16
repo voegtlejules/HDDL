@@ -223,11 +223,11 @@ Chaque méthode doit produire un fichier `.npy` d'indices pris dans le pool. Les
 |---|---|---|
 | Aléatoire | tirage uniforme dans le pool | — (déjà disponible dans `train_classifier.py`) |
 | k-Center Greedy | ajouter à chaque fois le point le plus éloigné de ceux déjà choisis | — |
-| K-means | regrouper les 45 000 vecteurs, puis piocher dans chaque groupe | proportionnelle, uniforme, centre (prototypes), bord (atypiques) |
-| GMM (mélange de gaussiennes) | regrouper avec des ellipses ; donne une densité p(z) et des probabilités d'appartenance | par groupe (proportionnelle ou uniforme), densité forte, densité faible, tirage proportionnel à 1/p(z)^α |
-| Ambiguïté (GMM et K-means) | écart entre les deux groupes les plus probables, ou rapport des distances aux deux centres les plus proches | les plus ambiguës, tirage par strates d'ambiguïté |
+| K-means | regrouper les 45 000 vecteurs, puis piocher dans chaque groupe | même nombre d'images par groupe, puis dans chaque groupe : au hasard, centre (`centroid_distance` + `lowest`, prototypes), bord (`centroid_distance` + `highest`, atypiques) |
+| GMM (mélange de gaussiennes) | regrouper avec des ellipses ; donne une densité p(z) et des probabilités d'appartenance | même nombre d'images par groupe, puis dans chaque groupe : au hasard, densité forte (`low_density` + `lowest`), densité faible (`low_density` + `highest`) ; *optionnel :* tirage proportionnel à 1/p(z)^α |
+| Ambiguïté (GMM et K-means) | écart entre les deux groupes les plus probables, ou rapport des distances aux deux centres les plus proches | les plus ambiguës (`posterior_margin`, `posterior_entropy` ou `distance_ratio` + `highest`) ; *optionnel :* tirage par strates d'ambiguïté |
 
-Pour le GMM : faire d'abord une ACP vers environ 32 dimensions, puis des covariances complètes, et choisir le nombre de groupes avec le BIC. Il faut ajouter `scikit-learn` aux dépendances.
+Pour le GMM : faire d'abord une ACP vers environ 32 dimensions, puis un GMM à covariance **`tied`** : une seule matrice de covariance complète, partagée par tous les groupes. Les corrélations sont gardées, mais tous les groupes ont la même forme et la même orientation. Cela fait d(d+1)/2 paramètres de covariance au total au lieu de d(d+1)/2 par groupe, donc une estimation stable même avec beaucoup de groupes. C'est le défaut de `fit_gmm` dans `src/hddl/clustering.py`. Le nombre de groupes, et la comparaison avec `full` / `diag`, se choisissent avec le BIC, enregistré dans `fit.info["bic"]`. `scikit-learn` est maintenant dans les dépendances.
 
 ### Lancer les expériences
 
