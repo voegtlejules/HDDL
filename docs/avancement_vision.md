@@ -231,15 +231,17 @@ Chaque méthode doit produire un fichier `.npy` d'indices pris dans le pool. Les
 
 Pour le GMM : faire d'abord une ACP vers 32 dimensions, puis un GMM à covariance **`full`** : une matrice de covariance complète **par groupe**, donc chaque groupe a sa propre forme et sa propre orientation. C'est le défaut de `fit_gmm` dans `src/hddl/clustering.py`. `scikit-learn` est maintenant dans les dépendances.
 
-Ce choix a été fait sur les vrais embeddings (K = 10, seed 0, l'ACP explique 92 % de la variance pour `vae_conv`), en comparant avec `tied` (une seule covariance partagée par tous les groupes) :
+Ce choix a été fait sur les vrais embeddings (K = 10, `n_init` = 10, seed 0 ; l'ACP explique 92 % de la variance pour `vae_conv`, 76 % pour `ae_conv`), en comparant avec `tied` (une seule covariance partagée par tous les groupes) :
 
 | | `vae_conv` tied | `vae_conv` **full** | `ae_conv` tied | `ae_conv` **full** |
 |---|---|---|---|---|
-| BIC (plus bas = mieux) | 4 654 726 | **4 436 028** | 5 088 572 | **4 786 077** |
-| Taille des groupes (min → max) | 666 → 24 303 | 2 419 → 6 854 | 732 → 18 128 | 2 599 → 8 876 |
-| Pureté | 0,200 | **0,262** | 0,213 | **0,248** |
+| BIC (plus bas = mieux) | 4 652 045 | **4 436 028** | 5 088 572 | **4 785 952** |
+| Taille des groupes (min → max) | 530 → 33 126 | 2 419 → 6 854 | 732 → 18 128 | 2 646 → 8 829 |
+| Pureté | 0,152 | **0,262** | 0,213 | **0,250** |
 
-`tied` mettait environ la moitié du pool dans un seul groupe, ce qui fausse l'allocation uniforme. `full` est meilleur au BIC, qui pénalise pourtant ses paramètres supplémentaires. Son seul coût est le temps de calcul : environ 30 s par fit au lieu de 10 s. Le BIC ne sert qu'à comparer des fits **d'un même embedding**, car chaque encodeur donne un espace différent. Ce choix reste à confirmer sur une autre seed.
+`tied` met une grande partie du pool dans un seul groupe (jusqu'à 74 %), ce qui fausse l'allocation uniforme. `full` est meilleur au BIC, qui pénalise pourtant ses paramètres supplémentaires. Le BIC ne sert qu'à comparer des fits **d'un même embedding**, car chaque encodeur donne un espace différent. Le choix est confirmé sur les 5 encodeurs et 3 seeds : `full` gagne au BIC dans 15 cas sur 15 (section 2 du notebook `Computer_Vision/clustering_diagnostics.ipynb`).
+
+`n_init` = 10 relances (défaut de `fit_kmeans` et `fit_gmm`) : chaque fit est au moins aussi bon qu'avec 3 relances, et les groupes de `random_conv` deviennent stables entre seeds. Pour les autres encodeurs, deux seeds peuvent encore donner des découpages différents de qualité quasi égale : il faut **2 à 3 seeds par configuration** (section 6 du notebook).
 
 Premières observations sur ces deux encodeurs :
 - les groupes correspondent mal aux classes (pureté de 0,15 à 0,26, contre environ 0,10 pour un regroupement au hasard). Les encodeurs entraînés à reconstruire les pixels regroupent plutôt par couleur et par fond que par objet ;

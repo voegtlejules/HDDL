@@ -34,7 +34,7 @@ Le tirage aléatoire de référence n'est **pas** concerné : `train_classifier.
 | `budget_from_fraction(fraction, n)` | idem | nombre d'images, avec la même formule que `random_subset` |
 | `cluster_sampling(fit, budget, seed, score, take)` → `(pos, info)` | idem | même nombre d'images par groupe, puis choix dans chaque groupe |
 | `to_absolute(pos, idx, budget)` | idem | positions → indices du train de 50k, triés et vérifiés |
-| `FITS["kmeans" \| "gmm"](x, k, seed, ...)` → `ClusterFit` | `src/hddl/clustering.py` | `fit_kmeans(x, k, seed, n_init=3)`, `fit_gmm(x, k, seed, pca_dim=32, covariance_type="full", n_init=3)` |
+| `FITS["kmeans" \| "gmm"](x, k, seed, ...)` → `ClusterFit` | `src/hddl/clustering.py` | `fit_kmeans(x, k, seed, n_init=10)`, `fit_gmm(x, k, seed, pca_dim=32, covariance_type="full", n_init=10)` |
 | `ClusterFit.save(stem)` / `ClusterFit.load(stem)` | idem | cache : écrit `<stem>.npz` et `<stem>.json` |
 | `SCORES[nom](fit)` → `(N,)` | idem | scores de difficulté (voir la section « SCORES PAR IMAGE » du fichier) |
 | `purity(fit, y)` | idem | diagnostic : pureté des groupes par rapport aux vraies classes |
@@ -61,13 +61,13 @@ outputs/clusterings/<emb>__<tag>_s<seed>.npz / .json
 outputs/subsets/<emb>__<tag>__<règle>_f<fraction>_s<seed>.npy / .json
 ```
 
-- `<tag>` décrit **tous** les réglages qui changent le clustering (voir le piège 1, section 6). Exemples : `kmeans10`, `gmm10_pca32_full`, et `_robust` / `_mv0.01` ajoutés si la standardisation n'est pas celle par défaut.
+- `<tag>` décrit **tous** les réglages qui changent le clustering (voir le piège 1, section 6). Exemples : `kmeans10_ni10`, `gmm10_pca32_full_ni10`, `gmm10_pca32_full_mv0.01_ni10` (VAE). `_ni<n_init>` est toujours présent ; `_robust` / `_mv<min_var>` sont ajoutés quand la standardisation n'est pas celle par défaut.
 - `<règle>` vaut `random`, ou `<score>-<take>`, par exemple `centroid_distance-lowest` ou `low_density-highest`.
 - `<fraction>` s'écrit avec `f"{fraction:g}"` : `0.05`, `0.2`, `0.5`.
 
 Exemple complet :
 ```
-outputs/subsets/vae_conv_d128_b1_s0__gmm10_pca32_full__low_density-highest_f0.2_s0.npy
+outputs/subsets/vae_conv_d128_b1_s0__gmm10_pca32_full_mv0.01_ni10__low_density-highest_f0.2_s0.npy
 ```
 
 ### Contenu du JSON d'un sous-ensemble
@@ -101,7 +101,7 @@ Il doit suffire pour l'analyse, sans rien recalculer :
 | `--robust` | désactivé | standardisation robuste |
 | `--pca-dim` | `32` | GMM uniquement |
 | `--covariance` | `full` | GMM uniquement (`full` choisi au BIC, voir `docs/avancement_vision.md`) |
-| `--n-init` | `3` | nombre d'initialisations du K-means / GMM |
+| `--n-init` | `10` | nombre de relances du K-means / GMM depuis des points de départ différents (on garde la meilleure) ; à inclure dans `<tag>` (`_ni10`) |
 | `--threads` | aucun | limite de threads pour scikit-learn (serveur : ne pas dépasser 64 au total) |
 | `--refit` | désactivé | refaire le clustering même s'il est en cache |
 | `--overwrite` | désactivé | réécrire un sous-ensemble qui existe déjà |
@@ -220,7 +220,7 @@ python scripts/select_subsets.py --embedding vae_conv_d128_b1_s0 --method gmm --
 
 Puis l'entraînement sur chaque sous-ensemble produit. Sur le serveur, `scripts/gmm_launch.sh` lance `train_classifier.py` en arrière-plan :
 ```bash
-for f in outputs/subsets/vae_conv_d128_b1_s0__gmm10_pca32_full__random_f0.2_s*.npy; do
+for f in outputs/subsets/vae_conv_d128_b1_s0__gmm10_pca32_full_mv0.01_ni10__random_f0.2_s*.npy; do
     s=${f##*_s}; s=${s%.npy}
     bash scripts/gmm_launch.sh cpu --threads 16 --subset "$f" --seed "$s"
 done

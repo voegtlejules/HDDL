@@ -59,7 +59,10 @@ class ClusterFit:
 
 # --------------------------------------------------------------------------- fits
 
-def fit_kmeans(x: np.ndarray, k: int, seed: int, n_init: int = 3) -> ClusterFit:
+# n_init: number of restarts from different random starting points; the best one is kept
+# (lowest inertia for K-means, highest likelihood for the GMM). Both algorithms stop at a local
+# optimum, so more restarts = more chances that different seeds reach the same solution.
+def fit_kmeans(x: np.ndarray, k: int, seed: int, n_init: int = 10) -> ClusterFit:
     from sklearn.cluster import KMeans
 
     t0 = time.time()
@@ -74,7 +77,7 @@ def fit_kmeans(x: np.ndarray, k: int, seed: int, n_init: int = 3) -> ClusterFit:
 
 
 def fit_gmm(x: np.ndarray, k: int, seed: int, pca_dim: int | None = 32,
-            covariance_type: str = "full", n_init: int = 3) -> ClusterFit:
+            covariance_type: str = "full", n_init: int = 10) -> ClusterFit:
     """GMM, after a PCA to `pca_dim` dimensions.
 
     Default "full": one full covariance per component (each cluster has its own shape and
@@ -140,7 +143,7 @@ FITS = {"kmeans": fit_kmeans, "gmm": fit_gmm}
 #        from hddl.clustering import ClusterFit, SCORES
 #        from hddl.selection_for_clustering_methods import cluster_sampling, to_absolute
 #        idx = np.load("outputs/embeddings/<emb>.idx.npy")        # ligne i -> indice absolu
-#        fit = ClusterFit.load("outputs/clusterings/<emb>__kmeans10_s0")
+#        fit = ClusterFit.load("outputs/clusterings/<emb>__kmeans10_ni10_s0")
 #        s = SCORES["centroid_distance"](fit)
 #        pos, info = cluster_sampling(fit, 9000, seed=0, score=s, take="lowest")   # "center"
 #        sel = to_absolute(pos, idx, 9000)                                         # -> .npy
