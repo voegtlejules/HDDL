@@ -233,7 +233,7 @@ La sélection elle-même est rapide (de quelques secondes à quelques minutes pa
 
 ## 9. Plus tard (hors du script de base)
 
-- **k-Center Greedy** n'utilise pas de clustering. S'il est codé, prévoir dans le script une branche `--method kcenter` qui saute les étapes 4 et 5, avec le même format de sortie.
+- **k-Center Greedy** est codé (`src/hddl/kcenter.py`) et n'utilise pas de clustering. Le plus simple pour le script : appeler `select_subset(method, emb, idx, fraction=..., seed=..., ...)` de `src/hddl/selection.py`, qui couvre `random`, `kcenter`, `kmeans` et `gmm` (vérification des arguments, standardisation, sélection, indices absolus) ; on peut lui passer un `ClusterFit` en cache avec `fit=`. Pour `kcenter`, `info["radius"]` (rayon de couverture) est à écrire dans le JSON.
 - **Les tirages optionnels** (pondéré ∝ 1/p(z)^α, par strates), décrits au point 7 de la section « SCORES PAR IMAGE » de `clustering.py`, se brancheront via `--take weighted --alpha ...`.
 
 ---
